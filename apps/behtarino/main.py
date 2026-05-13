@@ -14,30 +14,20 @@ import json
 import time
 import os
 
-DATA_DIR = os.path.join(os.path.dirname(__file__), 'data')
-
-CITIES = [
-    "اندیشه", "ملارد", "هشتگرد", "کمالشهر", "باغستان", "شهریار",
-    "اسلامشهر", "فردیس", "مهرشهر", "کردان", "عظیمیه", "وردآورد",
-    "شهر قدس", "اشتهارد", "پرند", "ورامین", "پاکدشت", "پیشوا",
-    "پردیس", "رباط کریم", "لواسانات", "آبعلی", "رودهن", "بومهن",
-    "دماوند", "فیروزکوه", "جاجرود", "پردیس"
-]
-
-CATEGORIES = [
-    "تعمیر گیربکس", "تعویض روغن", "برقکار خودرو", "مکانیکی",
-    "صافکاری", "لوازم یدکی خودرو", "لاستیک فروشی",
-    "فروشگاه لوازم خودرو", "فروشگاه موتور سیکلت",
-    "تعمیرگاه موتور سیکلت", "کارواش", "نمایشگاه ماشین",
-    "اتوبار", "کارواش اتوماتیک"
-]
+BASE_DIR = os.path.dirname(__file__)
+DATA_DIR = os.path.join(BASE_DIR, 'data')
 
 
-def step_1_scrape_listings():
+def load_json(filename):
+    with open(os.path.join(BASE_DIR, filename), 'r', encoding='utf-8') as f:
+        return json.load(f)
+
+
+def step_1_scrape_listings(cities, categories):
     """Scrape all listing pages and save PDP URLs to JSON."""
     os.makedirs(DATA_DIR, exist_ok=True)
     output_path = os.path.join(DATA_DIR, 'behtarino_data.json')
-    scrape_listings(CITIES, CATEGORIES, output_path)
+    scrape_listings(cities, categories, output_path)
     return output_path
 
 
@@ -71,5 +61,7 @@ def step_2_scrape_pdps(listings_path):
 
 
 if __name__ == '__main__':
-    listings_path = step_1_scrape_listings()
+    cities = load_json('cities.json')
+    categories = load_json('categories.json')
+    listings_path = step_1_scrape_listings(cities, categories)
     step_2_scrape_pdps(listings_path)
