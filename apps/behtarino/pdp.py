@@ -1,42 +1,36 @@
+"""
+Scrape individual Behtarino PDP (business detail) pages.
+"""
+
 import pandas as pd
 from bs4 import BeautifulSoup
 import requests
 import json
+import os
 
-def scrape_behtarino_business_data(url , city , category):
+
+def scrape_behtarino_business_data(url, city, category):
     """
-    Scrape business data from a Behtarino business page
-    
-    Args:
-        url (str): The URL of the Behtarino business page
-        
+    Scrape business data from a Behtarino business page.
+
     Returns:
-        dict: Dictionary containing extracted business data, or None if failed
+        dict: Extracted business data, or None if failed.
     """
-    
     try:
-        # Fetch the webpage
         response = requests.get(url)
-        response.raise_for_status()  # Raise an exception for bad status codes
-        
-        # Parse HTML content
+        response.raise_for_status()
+
         soup = BeautifulSoup(response.content, 'html.parser')
-        
-        # Find the JSON-LD script tag containing business data
         script_tag = soup.find('script', {'type': 'application/ld+json'})
-        
+
         if not script_tag:
             print("No JSON-LD script found")
             return None
-            
-        # Parse JSON data
+
         json_data = json.loads(script_tag.string)
-        
         telephone = json_data.get('telephone')
 
-        # Extract relevant information
         business_data = {
-
             'city': city,
             'category': category,
             'name': json_data.get('name'),
@@ -61,9 +55,9 @@ def scrape_behtarino_business_data(url , city , category):
             'context': json_data.get('@context'),
             'business_id': json_data.get('@id')
         }
-        
+
         return business_data
-        
+
     except requests.RequestException as e:
         print(f"Error fetching the URL: {e}")
         return None
@@ -74,45 +68,27 @@ def scrape_behtarino_business_data(url , city , category):
         print(f"Unexpected error: {e}")
         return None
 
-def scrape_behtarino_to_csv(url, city , category ,filename='behtarino_business_data.csv'):
+
+def scrape_behtarino_to_csv(url, city, category, filename=None):
     """
-    Scrape business data from a Behtarino business page and save to CSV
-    
+    Scrape business data and append to CSV.
+
     Args:
-        url (str): The URL of the Behtarino business page
-        filename (str): Output CSV filename
-        
-    Returns:
-        bool: True if successful, False otherwise
+        filename: Full path to CSV. Defaults to data/behtarino_business_data.csv
     """
-    
-    data = scrape_behtarino_business_data(url, city , category)
-    
+    if filename is None:
+        data_dir = os.path.join(os.path.dirname(__file__), 'data')
+        os.makedirs(data_dir, exist_ok=True)
+        filename = os.path.join(data_dir, 'behtarino_business_data.csv')
+
+    data = scrape_behtarino_business_data(url, city, category)
+
     if data:
         df = pd.DataFrame([data])
-        
-        # Check if file exists to determine whether to write header
-        import os
         file_exists = os.path.isfile(filename)
-
         df.to_csv(filename, mode='a', index=False, encoding='utf-8', header=not file_exists)
         print(f"Data successfully appended to {filename}")
         return True
     else:
         print("Failed to scrape data")
         return False
-
-# Example usage:
-if __name__ == "__main__":
-    # Example URL (replace with actual Behtarino business URL)
-    business_url = "https://behtarino.com/p/oqfeczzgmj~%D8%AA%D8%B9%D9%85%DB%8C%DB%8C%D8%B1%D8%A7%D8%AA-%DA%AF%DB%8C%D8%B1%D8%A8%DA%A9%D8%B3%D8%AF%DB%8C%D9%81%D8%B1%D8%A7%D9%86%D8%B3%DB%8C%D9%84-%D8%B9%D9%84%DB%8C-%D9%86%D8%B8%D8%B1"
-    
-    # # Method 1: Get data as dictionary
-    # business_data = scrape_behtarino_business_data(business_url)
-    # if business_data:
-    #     print("Business Data:")
-    #     for key, value in business_data.items():
-    #         print(f"{key}: {value}")
-    
-    # Method 2: Save directly to CSV
-    scrape_behtarino_to_csv(business_url, 'my_business_data.csv')

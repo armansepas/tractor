@@ -1,100 +1,75 @@
-import pandas as pd
-from bs4 import BeautifulSoup as bs
+"""
+Entry point for Behtarino scraping pipeline.
+
+Flow:
+1. Scrape listing pages for all (category, city) combinations to collect PDP URLs
+2. Save PDP URLs to data/behtarino_data.json
+3. Scrape each PDP URL for business data
+4. Save business data to data/behtarino_business_data.csv
+"""
+
+from listing_scraper import scrape_listings
+from pdp import scrape_behtarino_to_csv
 import json
-import requests as req
+import time
+import os
 
-def extract_ld_json(html_string):
-    soup = bs(html_string, 'html.parser')
-    
-    # Find the first script tag with type="application/ld+json"
-    script_tag = soup.find('script', {'type': 'application/ld+json'})
-    
-    if script_tag:
-        try:
-            return json.loads(script_tag.string)
-        except json.JSONDecodeError:
-            return None
-    
-    return None
+DATA_DIR = os.path.join(os.path.dirname(__file__), 'data')
 
-def extract_all_data(html_string):
-    data = extract_ld_json(html_string)
-    
-    if not data:
-        return None
-    
-    # Extract all available fields
-    extracted = {
-        'name': data.get('name'),
-        'description': data.get('description'),
-        'telephone': data.get('telephone'),
-        'url': data.get('url'),
-        'logo': data.get('logo'),
-        'identifier': data.get('identifier'),
-        'address': data.get('address', {}),
-        'opening_hours': data.get('openingHoursSpecification', []),
-        'aggregate_rating': data.get('aggregateRating', {}),
-        'reviews': data.get('review', []),
-        'images': data.get('image', []),
-        'social_links': data.get('sameAs', []),
-        'potential_action': data.get('potentialAction', {}),
-        'business_type': data.get('@type'),
-        'context': data.get('@context'),
-        'business_id': data.get('@id')
-    }
-    
-    # Extract address components - streetAddress only
-    address = extracted['address']
-    extracted['street_address'] = address.get('streetAddress')
-    extracted['address_region'] = address.get('addressRegion')
-    extracted['address_country'] = address.get('addressCountry')
-    extracted['address_locality'] = address.get('addressLocality')
-    
-    # Extract latitude and longitude as separate columns
-    geo = data.get('geo', {})
-    extracted['latitude'] = geo.get('latitude')
-    extracted['longitude'] = geo.get('longitude')
-    
-    # Extract rating information
-    rating = extracted['aggregate_rating']
-    extracted['rating_value'] = rating.get('ratingValue')
-    extracted['rating_count'] = rating.get('ratingCount')
-    extracted['worst_rating'] = rating.get('worstRating')
-    extracted['best_rating'] = rating.get('bestRating')
-    
-    # Extract opening hours in a more readable format
-    opening_hours = []
-    for hour in extracted['opening_hours']:
-        opening_hours.append({
-            'day': hour.get('dayOfWeek'),
-            'open': hour.get('opens'),
-            'close': hour.get('closes')
-        })
-    extracted['opening_hours_formatted'] = opening_hours
-    
-    # Extract first review if exists
-    reviews = extracted['reviews']
-    if reviews:
-        first_review = reviews[0]
-        extracted['first_review_author'] = first_review.get('author')
-        extracted['first_review_body'] = first_review.get('reviewBody')
-        extracted['first_review_date'] = first_review.get('datePublished')
-        extracted['first_review_rating'] = first_review.get('reviewRating', {}).get('ratingValue')
-    
-    return extracted
+CITIES = [
+    "اندیشه", "ملارد", "هشتگرد", "کمالشهر", "باغستان", "شهریار",
+    "اسلامشهر", "فردیس", "مهرشهر", "کردان", "عظیمیه", "وردآورد",
+    "شهر قدس", "اشتهارد", "پرند", "ورامین", "پاکدشت", "پیشوا",
+    "پردیس", "رباط کریم", "لواسانات", "آبعلی", "رودهن", "بومهن",
+    "دماوند", "فیروزکوه", "جاجرود", "پردیس"
+]
 
-# Main execution
-response = req.get('https://behtarino.com/p/zrqbxsducx~%D8%AA%D8%B9%D9%85%DB%8C%D8%B1%DA%AF%D8%A7%D9%87-%D8%AA%D8%AE%D8%B5%D8%B5%DB%8C-%D8%B1%D9%86%D9%88-%D8%B2%D8%A6%D9%88%D8%B3')
+CATEGORIES = [
+    "تعمیر گیربکس", "تعویض روغن", "برقکار خودرو", "مکانیکی",
+    "صافکاری", "لوازم یدکی خودرو", "لاستیک فروشی",
+    "فروشگاه لوازم خودرو", "فروشگاه موتور سیکلت",
+    "تعمیرگاه موتور سیکلت", "کارواش", "نمایشگاه ماشین",
+    "اتوبار", "کارواش اتوماتیک"
+]
 
-if response.status_code == 200:
-    all_data = extract_all_data(response.text)
-    # Convert to DataFrame for easier handling
-    df = pd.DataFrame([all_data])
-    print("\n=== DataFrame ===")
-    print(df.head())
-    
-    # Save to CSV if needed
-    df.to_csv('behtarino_business_data.csv', index=False, encoding='utf-8')
-    
-else:
-    print('Failed to fetch the page. Status code:', response.status_code)
+
+def step_1_scrape_listings():
+    """Scrape all listing pages and save PDP URLs to JSON."""
+    os.makedirs(DATA_DIR, exist_ok=True)
+    output_path = os.path.join(DATA_DIR, 'behtarino_data.json')
+    scrape_listings(CITIES, CATEGORIES, output_path)
+    return output_path
+
+
+def step_2_scrape_pdps(listings_path):
+    """Read PDP URLs from JSON and scrape each one."""
+    with open(listings_path, 'r', encoding='utf-8') as f:
+        data = json.load(f)
+
+    csv_path = os.path.join(DATA_DIR, 'behtarino_business_data.csv')
+
+    total = 0
+    errors = 0
+
+    for city, categories in data.items():
+        if not isinstance(categories, dict):
+            continue
+        for category, urls in categories.items():
+            if not isinstance(urls, list):
+                continue
+            for url in urls:
+                if not isinstance(url, str) or not url.startswith('https://'):
+                    continue
+                try:
+                    time.sleep(0.3)
+                    scrape_behtarino_to_csv(url, city, category, csv_path)
+                    total += 1
+                except Exception:
+                    errors += 1
+
+    print(f"\nDone. Scraped: {total}, Errors: {errors}")
+
+
+if __name__ == '__main__':
+    listings_path = step_1_scrape_listings()
+    step_2_scrape_pdps(listings_path)
