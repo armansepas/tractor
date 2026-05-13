@@ -31,7 +31,7 @@ def scrape_behtarino_business_data(url, city, category):
         telephone = json_data.get('telephone')
 
         business_data = {
-            'city': json_data.get('address', {}).get('addressRegion'),
+            'city': city,
             'category': category,
             'name': json_data.get('name'),
             'description': json_data.get('description'),

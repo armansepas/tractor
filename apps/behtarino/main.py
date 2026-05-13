@@ -31,8 +31,23 @@ def step_1_scrape_listings(cities, categories):
     return output_path
 
 
+def save_listings(data, listings_path):
+    """Save listings data to JSON, removing empty categories and cities."""
+    for city, categories in list(data.items()):
+        if not isinstance(categories, dict):
+            continue
+        for category, urls in list(categories.items()):
+            if not urls:
+                del categories[category]
+        if not categories:
+            del data[city]
+
+    with open(listings_path, 'w', encoding='utf-8') as f:
+        json.dump(data, f, ensure_ascii=False, indent=4)
+
+
 def step_2_scrape_pdps(listings_path):
-    """Read PDP URLs from JSON and scrape each one."""
+    """Read PDP URLs from JSON and scrape each one, removing successfully scraped URLs on the fly."""
     with open(listings_path, 'r', encoding='utf-8') as f:
         data = json.load(f)
 
@@ -41,12 +56,13 @@ def step_2_scrape_pdps(listings_path):
     total = 0
     errors = 0
 
-    for city, categories in data.items():
+    for city, categories in list(data.items()):
         if not isinstance(categories, dict):
             continue
-        for category, urls in categories.items():
+        for category, urls in list(categories.items()):
             if not isinstance(urls, list):
                 continue
+            remaining = []
             for url in urls:
                 if not isinstance(url, str) or not url.startswith('https://'):
                     continue
@@ -54,9 +70,15 @@ def step_2_scrape_pdps(listings_path):
                     time.sleep(0.3)
                     scrape_behtarino_to_csv(url, city, category, csv_path)
                     total += 1
+                    # Remove this URL from data and save immediately
+                    data[city][category].remove(url)
+                    save_listings(data, listings_path)
                 except Exception:
+                    remaining.append(url)
                     errors += 1
+            categories[category] = remaining
 
+    save_listings(data, listings_path)
     print(f"\nDone. Scraped: {total}, Errors: {errors}")
 
 
