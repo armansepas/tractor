@@ -1,25 +1,3 @@
-# from pdp import scrape_behtarino_business_data , scrape_behtarino_to_csv
-# import pandas as pd
-# import json
-# import time
-
-# def process_json_file(file_path):
-#     with open(file_path, 'r', encoding='utf-8') as file:
-#         data = json.load(file)
-    
-#     for city, categories in data.items():
-#         if isinstance(categories, dict):
-#             for category, urls in categories.items():
-#                 if isinstance(urls, list):
-#                     for url in urls:
-#                         if isinstance(url, str) and url.startswith('https://'):
-#                             time.sleep(50)
-#                             print(city,' ' ,category ,' ', url )
-#                             scrape_behtarino_to_csv(url, city, category, 'my_business_data.csv')
-
-# process_json_file('behtarino_data.json')
-
-
 from pdp import scrape_behtarino_business_data, scrape_behtarino_to_csv
 import pandas as pd
 import json
