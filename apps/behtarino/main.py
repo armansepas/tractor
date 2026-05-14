@@ -67,7 +67,7 @@ def step_2_scrape_pdps(listings_path):
                 if not isinstance(url, str) or not url.startswith('https://'):
                     continue
                 try:
-                    time.sleep(0.3)
+                    time.sleep(0.5)
                     scrape_behtarino_to_csv(url, city, category, csv_path)
                     total += 1
                     # Remove this URL from data and save immediately
