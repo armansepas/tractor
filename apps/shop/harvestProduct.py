@@ -19,28 +19,35 @@ from helpers import (
 EXCEL_PATH = "data/yadak-shop-product-cat-attrib.xlsx"
 
 
+def _asDict(val) -> dict:
+    """Return val as a dict: unwrap single-item lists, treat None/non-dict as empty."""
+    if isinstance(val, list):
+        val = val[0] if val else {}
+    return val if isinstance(val, dict) else {}
+
+
 def extractProductFields(product: dict) -> dict[str, str | int | None]:
     """Pull all target field values from the 'product' JSON object."""
     productId = product.get("id")
     dkpCode = f"dkp-{productId}" if productId else None
 
-    images = product.get("images", {})
-    mainImg = images.get("main", {})
-    imgUrls = mainImg.get("url", [])
+    images = _asDict(product.get("images"))
+    mainImg = _asDict(images.get("main"))
+    imgUrls = mainImg.get("url") or []
     firstImgUrl = imgUrls[0] if imgUrls else None
 
-    defaultVariant = product.get("default_variant", {})
-    price = defaultVariant.get("price", {})
+    defaultVariant = _asDict(product.get("default_variant"))
+    price = _asDict(defaultVariant.get("price"))
     rrpPrice = price.get("rrp_price")
 
-    review = product.get("review", {})
+    review = _asDict(product.get("review"))
     description = review.get("description")
 
-    brand = product.get("brand", {})
-    brandName = brand.get("title_fa") if brand else None
-    brandCode = brand.get("code") if brand else None
+    brand = _asDict(product.get("brand"))
+    brandName = brand.get("title_fa")
+    brandCode = brand.get("code")
 
-    category = product.get("category", {})
+    category = _asDict(product.get("category"))
     catSlug = category.get("code")
 
     titleFa = product.get("title_fa")

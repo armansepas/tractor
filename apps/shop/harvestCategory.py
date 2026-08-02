@@ -51,7 +51,7 @@ def extractCategoryData(data: dict) -> dict:
         if not key.startswith("attribute_"):
             continue
         attrTitle = filterData.get("title", "")
-        options = filterData.get("options", [])
+        options = filterData.get("options") or filterData.get("top_options", [])
         optionValues = [opt.get("title_fa", opt.get("title_en", "")) for opt in options]
         optionValues = [v.strip() for v in optionValues if v and str(v).strip()]
         attributes.append((attrTitle, optionValues))
@@ -143,14 +143,26 @@ def harvestCategories() -> None:
     wsAttrib = wb["Attrib"]
     wsCatAttribOption = wb["CatAttribOption"]
 
+    # Build the set of catSlugs that already have options populated.
+    # We only skip a row when BOTH the CatSlug is set AND options already exist,
+    # so that rows whose CatSlug was written but options were never populated
+    # are still processed.
+    optionCatSlugCol = findColumnIndex(wsCatAttribOption, "CatSlug (digi category)")
+    processedCatSlugs: set[str] = {
+        row[0]
+        for row in collectExisting(wsCatAttribOption, [optionCatSlugCol])
+        if row[0]
+    }
+
     for rowIndex in range(2, wsCat.max_row + 1):
         apiUrl = wsCat.cell(row=rowIndex, column=apiCol).value
         if not apiUrl or not str(apiUrl).strip():
             print(f"[Cat row {rowIndex}] No API URL — skipping.")
             continue
 
-        if rowIsPopulated(wsCat, rowIndex, catSlugCol):
-            print(f"[Cat row {rowIndex}] Already processed (CatSlug populated) — skipping.")
+        existingSlug = wsCat.cell(row=rowIndex, column=catSlugCol).value
+        if existingSlug and str(existingSlug).strip() in processedCatSlugs:
+            print(f"[Cat row {rowIndex}] Already fully processed (CatSlug + options exist) — skipping.")
             continue
 
         try:
